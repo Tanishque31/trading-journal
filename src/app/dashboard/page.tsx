@@ -29,6 +29,7 @@ interface Trade {
   symbol: string;
   side: Side;
   entry_price: number;
+  exit_price?: number | null;
   quantity: number;
   created_at: string;
   pnl?: number | null;
@@ -39,6 +40,7 @@ interface FormState {
   symbol: string;
   side: Side;
   entry_price: string;
+  exit_price: string;
   quantity: string;
 }
 
@@ -165,6 +167,7 @@ const EMPTY_FORM: FormState = {
   symbol: "",
   side: "BUY",
   entry_price: "",
+  exit_price: "",
   quantity: "",
 };
 
@@ -214,6 +217,7 @@ export default function DashboardPage() {
 
     const entryPrice = parseFloat(form.entry_price);
     const quantity = parseFloat(form.quantity);
+    const exitPrice = form.exit_price !== "" ? parseFloat(form.exit_price) : null;
 
     if (!form.symbol.trim()) {
       showToast("error", "Symbol is required.");
@@ -227,29 +231,70 @@ export default function DashboardPage() {
       showToast("error", "Quantity must be a positive number.");
       return;
     }
+    if (exitPrice !== null && (isNaN(exitPrice) || exitPrice <= 0)) {
+      showToast("error", "Exit price must be a positive number.");
+      return;
+    }
+
+    // Calculate PnL when exit price is provided
+    let pnl: number | null = null;
+    if (exitPrice !== null) {
+      pnl =
+        form.side === "BUY"
+          ? (exitPrice - entryPrice) * quantity
+          : (entryPrice - exitPrice) * quantity;
+    }
 
     startTransition(async () => {
       const { error } = await supabase.from("trades").insert({
         symbol: form.symbol.trim().toUpperCase(),
         side: form.side,
         entry_price: entryPrice,
+        exit_price: exitPrice,
         quantity: quantity,
+        pnl: pnl,
       });
 
       if (error) {
         showToast("error", error.message);
       } else {
-        showToast("success", `Trade logged: ${form.side} ${form.symbol.toUpperCase()}`);
+        const pnlLabel =
+          pnl !== null
+            ? ` | PnL: ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`
+            : "";
+        showToast(
+          "success",
+          `Trade logged: ${form.side} ${form.symbol.toUpperCase()}${pnlLabel}`
+        );
         setForm(EMPTY_FORM);
         await fetchTrades();
       }
     });
   }
 
+  // ── Live PnL preview ────────────────────────────────────────────────────
+  function computePreviewPnl(): number | null {
+    const entry = parseFloat(form.entry_price);
+    const exit = parseFloat(form.exit_price);
+    const qty = parseFloat(form.quantity);
+    if (isNaN(entry) || isNaN(exit) || isNaN(qty) || qty <= 0 || entry <= 0 || exit <= 0)
+      return null;
+    return form.side === "BUY"
+      ? (exit - entry) * qty
+      : (entry - exit) * qty;
+  }
+  const previewPnl = computePreviewPnl();
+
   // ── Derived stats ───────────────────────────────────────────────────────
   const totalTrades = trades.length;
   const buys = trades.filter((t) => t.side === "BUY").length;
   const sells = trades.filter((t) => t.side === "SELL").length;
+  const closedTrades = trades.filter((t) => t.pnl !== null && t.pnl !== undefined);
+  const totalPnl = closedTrades.reduce((sum, t) => sum + (t.pnl ?? 0), 0);
+  const totalPnlLabel =
+    closedTrades.length === 0
+      ? "—"
+      : `${totalPnl >= 0 ? "+" : ""}$${totalPnl.toFixed(2)}`;
 
   return (
     <div className="min-h-screen bg-background">
@@ -304,10 +349,16 @@ export default function DashboardPage() {
               accent="red"
             />
             <StatCard
-              label="Symbols Traded"
-              value={new Set(trades.map((t) => t.symbol)).size}
-              icon={Layers}
-              accent="neutral"
+              label="Realised PnL"
+              value={totalPnlLabel}
+              icon={TrendingDown}
+              accent={
+                closedTrades.length === 0
+                  ? "neutral"
+                  : totalPnl >= 0
+                    ? "green"
+                    : "red"
+              }
             />
           </div>
         </section>
@@ -373,6 +424,22 @@ export default function DashboardPage() {
                 required
               />
 
+              {/* Exit Price (optional) */}
+              <InputField
+                id="trade-exit-price"
+                label="Exit Price (optional)"
+                icon={DollarSign}
+                placeholder="0.00"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={form.exit_price}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, exit_price: e.target.value }))
+                }
+              />
+
               {/* Quantity */}
               <InputField
                 id="trade-quantity"
@@ -389,6 +456,25 @@ export default function DashboardPage() {
                 }
                 required
               />
+
+              {/* Live PnL preview */}
+              {previewPnl !== null && (
+                <div
+                  className={cn(
+                    "flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold border",
+                    previewPnl >= 0
+                      ? "bg-chart-1/10 border-chart-1/30 text-chart-1"
+                      : "bg-destructive/10 border-destructive/30 text-destructive"
+                  )}
+                >
+                  <span className="text-xs font-medium uppercase tracking-wider opacity-70">
+                    Estimated P&amp;L
+                  </span>
+                  <span>
+                    {previewPnl >= 0 ? "+" : ""}${previewPnl.toFixed(2)}
+                  </span>
+                </div>
+              )}
 
               <Button
                 id="log-trade-submit-btn"
@@ -506,8 +592,10 @@ export default function DashboardPage() {
                           "Symbol",
                           "Side",
                           "Entry Price",
+                          "Exit Price",
                           "Quantity",
                           "Notional",
+                          "P&L",
                           "Status",
                           "Date",
                         ].map((col) => (
@@ -563,6 +651,16 @@ export default function DashboardPage() {
                               })}
                             </td>
 
+                            {/* Exit Price */}
+                            <td className="px-4 py-3.5 font-mono text-muted-foreground">
+                              {trade.exit_price != null
+                                ? `$${trade.exit_price.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 6,
+                                  })}`
+                                : <span className="text-muted-foreground/40">—</span>}
+                            </td>
+
                             {/* Quantity */}
                             <td className="px-4 py-3.5 font-mono text-muted-foreground">
                               {trade.quantity.toLocaleString()}
@@ -574,6 +672,32 @@ export default function DashboardPage() {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,
                               })}
+                            </td>
+
+                            {/* P&L */}
+                            <td className="px-4 py-3.5 font-mono font-semibold">
+                              {trade.pnl != null ? (
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center gap-1",
+                                    trade.pnl >= 0
+                                      ? "text-chart-1"
+                                      : "text-destructive"
+                                  )}
+                                >
+                                  {trade.pnl >= 0 ? (
+                                    <TrendingUp className="h-3 w-3" />
+                                  ) : (
+                                    <TrendingDown className="h-3 w-3" />
+                                  )}
+                                  {trade.pnl >= 0 ? "+" : ""}${Math.abs(trade.pnl).toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground/40">—</span>
+                              )}
                             </td>
 
                             {/* Status */}
