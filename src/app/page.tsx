@@ -10,6 +10,7 @@ import {
   LineChart,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Navbar } from "@/components/Navbar";
 
 const stats = [
   { label: "Win Rate", value: "68.4%", change: "+3.2%", up: true },
@@ -60,41 +61,7 @@ const features = [
 export default function HomePage() {
   return (
     <main className="flex flex-col min-h-screen">
-      {/* ── Navbar ── */}
-      <nav className="sticky top-0 z-50 border-b border-border/60 backdrop-blur-md bg-background/80">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-6 w-6 text-primary" />
-            <span className="font-semibold text-lg tracking-tight">
-              Trading<span className="text-primary">Journal</span>
-            </span>
-          </div>
-
-          <div className="hidden md:flex items-center gap-8 text-sm text-muted-foreground">
-            <a href="#features" className="hover:text-foreground transition-colors">
-              Features
-            </a>
-            <a href="#stats" className="hover:text-foreground transition-colors">
-              Stats
-            </a>
-            <a href="#" className="hover:text-foreground transition-colors">
-              Pricing
-            </a>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm">
-              Sign in
-            </Button>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium transition-opacity hover:opacity-90"
-            >
-              Get Started <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      </nav>
+      <Navbar />
 
       {/* ── Hero ── */}
       <section className="relative flex-1 flex items-center justify-center overflow-hidden">

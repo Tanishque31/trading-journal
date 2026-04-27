@@ -15,10 +15,14 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  LogOut,
+  User,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase";
+import { Navbar } from "@/components/Navbar";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -172,8 +176,10 @@ const EMPTY_FORM: FormState = {
 };
 
 export default function DashboardPage() {
+  const router = useRouter();
   const supabase = createClient();
 
+  const [user, setUser] = useState<any>(null);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [loadingTrades, setLoadingTrades] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -181,6 +187,21 @@ export default function DashboardPage() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [toast, setToast] = useState<Toast | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // ── Auth Check ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    const checkUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      setUser(user);
+    };
+    checkUser();
+  }, [supabase.auth]);
+
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    router.push("/");
+    router.refresh();
+  }
 
   // ── Fetch trades ────────────────────────────────────────────────────────
   async function fetchTrades() {
@@ -246,6 +267,11 @@ export default function DashboardPage() {
     }
 
     startTransition(async () => {
+      if (!user) {
+        showToast("error", "You must be logged in to log trades.");
+        return;
+      }
+
       const { error } = await supabase.from("trades").insert({
         symbol: form.symbol.trim().toUpperCase(),
         side: form.side,
@@ -253,6 +279,7 @@ export default function DashboardPage() {
         exit_price: exitPrice,
         quantity: quantity,
         pnl: pnl,
+        user_id: user.id,
       });
 
       if (error) {
@@ -298,33 +325,8 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* ── Top bar ── */}
-      <header className="sticky top-0 z-40 border-b border-border/60 backdrop-blur-md bg-background/80">
-        <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-primary" />
-            <span className="font-semibold text-sm tracking-tight">
-              Trading<span className="text-primary">Journal</span>
-            </span>
-            <span className="ml-2 rounded-full bg-primary/10 text-primary text-xs px-2.5 py-0.5 font-medium">
-              Dashboard
-            </span>
-          </div>
-          <Button
-            id="refresh-trades-btn"
-            variant="ghost"
-            size="sm"
-            onClick={fetchTrades}
-            disabled={loadingTrades}
-            className="gap-1.5 text-xs"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", loadingTrades && "animate-spin")}
-            />
-            Refresh
-          </Button>
-        </div>
-      </header>
+      <Navbar />
+
 
       <main className="max-w-7xl mx-auto px-6 py-8 space-y-8">
         {/* ── Stat cards ── */}
