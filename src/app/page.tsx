@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   TrendingUp,
   BookOpen,
@@ -85,9 +86,12 @@ export default function HomePage() {
             <Button variant="ghost" size="sm">
               Sign in
             </Button>
-            <Button size="sm" className="gap-1.5">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium transition-opacity hover:opacity-90"
+            >
               Get Started <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
+            </Link>
           </div>
         </div>
       </nav>
@@ -136,16 +140,18 @@ export default function HomePage() {
           </p>
 
           <div className="flex flex-wrap justify-center gap-4">
-            <Button size="lg" className="gap-2 px-8 text-base shadow-lg shadow-primary/20">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-2 h-9 px-8 rounded-lg bg-primary text-primary-foreground text-base font-medium shadow-lg shadow-primary/20 transition-opacity hover:opacity-90"
+            >
               Start Journaling <ArrowRight className="h-4 w-4" />
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="gap-2 px-8 text-base border-border/80"
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-2 h-9 px-8 rounded-lg border border-border/80 bg-background text-foreground text-base font-medium transition-colors hover:bg-muted"
             >
               View Demo
-            </Button>
+            </Link>
           </div>
         </div>
       </section>
@@ -218,9 +224,12 @@ export default function HomePage() {
             Join thousands of traders who keep their edge sharp with consistent
             journaling.
           </p>
-          <Button size="lg" className="gap-2 px-10 text-base shadow-xl shadow-primary/25">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-2 h-9 px-10 rounded-lg bg-primary text-primary-foreground text-base font-medium shadow-xl shadow-primary/25 transition-opacity hover:opacity-90"
+          >
             Create Free Account <ArrowRight className="h-4 w-4" />
-          </Button>
+          </Link>
         </div>
       </section>
 
