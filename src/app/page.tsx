@@ -11,6 +11,55 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/Navbar";
+import { createServerSupabase } from "@/lib/supabase-server";
+
+async function getGlobalStats(userId?: string) {
+  const supabase = await createServerSupabase();
+  let query = supabase.from("trades").select("pnl, side");
+
+  if (userId) {
+    query = query.eq("user_id", userId);
+  }
+
+  const { data: trades } = await query;
+
+  if (!trades || trades.length === 0) {
+    return {
+      winRate: "0.0%",
+      totalTrades: "0",
+      pnl: "$0.00",
+      profitFactor: "0.00",
+    };
+  }
+
+  const total = trades.length;
+  const closedTrades = trades.filter((t) => t.pnl !== null);
+  const winningTrades = closedTrades.filter((t) => (t.pnl ?? 0) > 0);
+  const winRate =
+    closedTrades.length > 0
+      ? ((winningTrades.length / closedTrades.length) * 100).toFixed(1)
+      : "0.0";
+
+  const totalPnl = closedTrades.reduce((sum, t) => sum + (t.pnl ?? 0), 0);
+  
+  const grossProfits = closedTrades
+    .filter((t) => (t.pnl ?? 0) > 0)
+    .reduce((sum, t) => sum + (t.pnl ?? 0), 0);
+  const grossLosses = Math.abs(
+    closedTrades
+      .filter((t) => (t.pnl ?? 0) < 0)
+      .reduce((sum, t) => sum + (t.pnl ?? 0), 0)
+  );
+  const profitFactor = grossLosses > 0 ? (grossProfits / grossLosses).toFixed(2) : grossProfits > 0 ? "∞" : "0.00";
+
+  return {
+    winRate: `${winRate}%`,
+    totalTrades: total.toString(),
+    pnl: `${totalPnl >= 0 ? "+" : ""}$${totalPnl.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+    profitFactor: profitFactor,
+  };
+}
+
 
 const stats = [
   { label: "Win Rate", value: "68.4%", change: "+3.2%", up: true },
@@ -58,7 +107,19 @@ const features = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const supabase = await createServerSupabase();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  const liveStats = await getGlobalStats(user?.id);
+
+  const displayStats = [
+    { label: "Win Rate", value: liveStats.winRate, change: "Live Data", up: true },
+    { label: "Total Trades", value: liveStats.totalTrades, change: "All Time", up: true },
+    { label: "Realised P&L", value: liveStats.pnl, change: "Net Portfolio", up: liveStats.pnl.startsWith("+") },
+    { label: "Profit Factor", value: liveStats.profitFactor, change: "Efficiency", up: parseFloat(liveStats.profitFactor) > 1.5 || liveStats.profitFactor === "∞" },
+  ];
+
   return (
     <main className="flex flex-col min-h-screen">
       <Navbar />
@@ -108,17 +169,19 @@ export default function HomePage() {
 
           <div className="flex flex-wrap justify-center gap-4">
             <Link
-              href="/dashboard"
+              href={user ? "/dashboard" : "/login"}
               className="inline-flex items-center gap-2 h-9 px-8 rounded-lg bg-primary text-primary-foreground text-base font-medium shadow-lg shadow-primary/20 transition-opacity hover:opacity-90"
             >
-              Start Journaling <ArrowRight className="h-4 w-4" />
+              {user ? "Go to Dashboard" : "Start Journaling"} <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 h-9 px-8 rounded-lg border border-border/80 bg-background text-foreground text-base font-medium transition-colors hover:bg-muted"
-            >
-              View Demo
-            </Link>
+            {!user && (
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2 h-9 px-8 rounded-lg border border-border/80 bg-background text-foreground text-base font-medium transition-colors hover:bg-muted"
+              >
+                View Demo
+              </Link>
+            )}
           </div>
         </div>
       </section>
@@ -126,7 +189,7 @@ export default function HomePage() {
       {/* ── Stats strip ── */}
       <section id="stats" className="border-y border-border/60 bg-card/40">
         <div className="max-w-7xl mx-auto px-6 py-10 grid grid-cols-2 md:grid-cols-4 gap-6">
-          {stats.map((s) => (
+          {displayStats.map((s) => (
             <div
               key={s.label}
               className="flex flex-col items-center text-center gap-1 p-4"
@@ -192,10 +255,10 @@ export default function HomePage() {
             journaling.
           </p>
           <Link
-            href="/dashboard"
+            href={user ? "/dashboard" : "/login"}
             className="inline-flex items-center gap-2 h-9 px-10 rounded-lg bg-primary text-primary-foreground text-base font-medium shadow-xl shadow-primary/25 transition-opacity hover:opacity-90"
           >
-            Create Free Account <ArrowRight className="h-4 w-4" />
+            {user ? "Back to Dashboard" : "Create Free Account"} <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </section>
