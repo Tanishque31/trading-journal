@@ -10,7 +10,7 @@ export const MULTIPLIERS: Record<string, number> = {
   NATURALGAS: 1,
 
   // Metals
-  GOLD: 1000, // 1kg Lot = 1000 grams
+  GOLD: 100, // MCX Gold: 1 lot = 100 grams
   SILVER: 30,
 };
 
@@ -27,7 +27,7 @@ export const SUPPORTED_SYMBOLS: SymbolOption[] = [
   { label: "Sensex", value: "SENSEX", multiplier: 1, category: "Indices" },
   { label: "Crude Oil", value: "CRUDEOIL", multiplier: 1, category: "Energy" },
   { label: "Natural Gas", value: "NATURALGAS", multiplier: 1, category: "Energy" },
-  { label: "Gold (Lot)", value: "GOLD", multiplier: 1000, category: "Metals" },
+  { label: "Gold (Lot)", value: "GOLD", multiplier: 100, category: "Metals" },
 ];
 
 export function getMultiplier(symbol: string): number {
